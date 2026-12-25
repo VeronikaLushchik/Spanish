@@ -11,6 +11,8 @@
 
 // Псевдонімів «latest» уникаємо, щоб поведінка не змінилася сама собою.
 const DEFAULT_MODEL = "gemini-3.8-flash";
+// Використовується, коли основна модель не відповіла.
+const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 const MAX_AUDIO = 4_000_000;
 
 const SCENARIOS: Record<string, { level: string; role: string }> = {
@@ -78,11 +80,11 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
 export function GET() {
-  return json({ ready: Boolean(process.env.GEMINI_API_KEY) });
+  return json({ ready: Boolean(process.env.GEMINI_API_KEY?.trim()) });
 }
 
 export async function POST(request: Request) {
-  const key = process.env.GEMINI_API_KEY;
+  const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return json({ error: "no_key" }, 503);
 
   // Чужі сайти не повинні витрачати ваш ключ через браузер.
@@ -130,27 +132,46 @@ export async function POST(request: Request) {
     { role: "user", parts: [input] },
   ];
 
-  try {
-    const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      signal: AbortSignal.timeout(40_000),
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: instructions(scenario) }] },
-        contents,
-        generationConfig: { responseMimeType: "application/json", responseSchema: SCHEMA, thinkingConfig: { thinkingLevel: "low" } },
-      }),
-    });
-    if (!r.ok) {
-      console.error("Gemini", r.status, (await r.text()).slice(0, 500));
-      return json({ error: "upstream" }, 502);
+  const body = {
+    systemInstruction: { parts: [{ text: instructions(scenario) }] },
+    contents,
+    generationConfig: { responseMimeType: "application/json", responseSchema: SCHEMA },
+  };
+
+  // Якщо основна модель недоступна для ключа чи перевантажена, пробуємо легшу.
+  const models = [...new Set([process.env.GEMINI_MODEL || DEFAULT_MODEL, FALLBACK_MODEL])];
+  const deadline = AbortSignal.timeout(40_000);
+  let reason = "UNKNOWN";
+  for (const model of models) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        signal: deadline,
+        body: JSON.stringify(body),
+      });
+      if (r.ok) {
+        const parts: { text?: string; thought?: boolean }[] = (await r.json()).candidates?.[0]?.content?.parts ?? [];
+        return json(JSON.parse(parts.filter((p) => !p.thought).map((p) => p.text ?? "").join("")));
+      }
+      const raw = await r.text();
+      console.error("Gemini", model, r.status, raw.slice(0, 800));
+      reason = failure(r.status, raw);
+      if (reason === "KEY") break;
+    } catch (e) {
+      console.error("Gemini", model, e);
+      reason = deadline.aborted ? "TIMEOUT" : "BAD_REPLY";
+      if (deadline.aborted) break;
     }
-    const data = await r.json();
-    const out = (data.candidates?.[0]?.content?.parts ?? []).filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text ?? "").join("");
-    return json(JSON.parse(out));
-  } catch (e) {
-    console.error("Gemini", e);
-    return json({ error: "upstream" }, 502);
   }
+  return json({ error: reason }, 502);
+}
+
+/** Коротка причина для екрана. Повний текст помилки лишається в журналі сервера. */
+function failure(status: number, raw: string): string {
+  if (/API_KEY|API key/i.test(raw) || status === 401 || status === 403) return "KEY";
+  if (status === 429) return "QUOTA";
+  if (status === 404) return "MODEL";
+  if (status >= 500) return "BUSY";
+  return `GEMINI_${status}`;
 }

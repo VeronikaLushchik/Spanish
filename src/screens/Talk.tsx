@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, Icon, Listen, TopBar, VoiceNotice } from "../components/ui.tsx";
 import type { Module } from "../data/types.ts";
-import { demoReply, detectMode, liveReply, type Mode, myMessage, opening } from "../lib/chat.ts";
+import { demoReply, detectMode, explainError, liveReply, type Mode, myMessage, opening } from "../lib/chat.ts";
 import { MAX_SECONDS, type RecorderError, useRecorder } from "../lib/recorder.ts";
 import { go } from "../lib/router.ts";
 import { type ChatMessage, type ChatState, clearChat, completeStep, getState, saveChat } from "../lib/store.ts";
@@ -38,7 +38,7 @@ export function Talk({ m, from }: { m: Module; from: "module" | "train" }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [chat, setChat] = useState<ChatState>(() => getState().chats[m.id] ?? { messages: [opening(m.id)], finished: false });
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<Input | null>(null);
+  const [failed, setFailed] = useState<{ input: Input; why: string } | null>(null);
   const [draft, setDraft] = useState("");
   const [recordings, setRecordings] = useState<Record<string, string>>({});
   const session = useRef(0);
@@ -81,8 +81,8 @@ export function Talk({ m, from }: { m: Module; from: "module" | "train" }) {
       const all = [...messages.slice(0, -1), r.heard ? { ...last, es: r.heard } : last, r.message];
       if (r.finished) finish(all);
       else update({ messages: all, finished: false });
-    } catch {
-      if (run === session.current) setFailed(input);
+    } catch (e) {
+      if (run === session.current) setFailed({ input, why: explainError(e) });
     } finally {
       if (run === session.current) setBusy(false);
     }
@@ -155,14 +155,14 @@ export function Talk({ m, from }: { m: Module; from: "module" | "train" }) {
 
           {failed && (
             <div className="mt-5 rounded-2xl bg-camellia-pale p-4">
-              <p className="leading-snug font-semibold">Не вдалося отримати відповідь. Перевірте інтернет.</p>
+              <p className="leading-snug font-semibold">{failed.why}</p>
               <div className="mt-3 grid gap-3">
-                <Button onClick={() => answer(chat.messages, failed, "live")}>Спробувати ще раз</Button>
+                <Button onClick={() => answer(chat.messages, failed.input, "live")}>Спробувати ще раз</Button>
                 <Button
                   look="plain"
                   onClick={() => {
                     setMode("demo");
-                    void answer(chat.messages, failed, "demo");
+                    void answer(chat.messages, failed.input, "demo");
                   }}
                 >
                   Продовжити в демо-режимі

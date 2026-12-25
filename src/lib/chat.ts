@@ -11,6 +11,24 @@ export interface ChatReply {
   finished: boolean;
 }
 
+/** Сервер відповів помилкою і назвав причину. Інші помилки означають проблему зі зв’язком. */
+export class ChatError extends Error {}
+
+export function explainError(e: unknown): string {
+  if (!(e instanceof ChatError)) return "Не вдалося отримати відповідь. Перевірте інтернет.";
+  switch (e.message) {
+    case "QUOTA":
+      return "Ліміт запитів до Gemini вичерпано. Спробуйте трохи пізніше.";
+    case "KEY":
+      return "Ключ Gemini не працює. Його треба перевірити в налаштуваннях сайту.";
+    case "BUSY":
+    case "TIMEOUT":
+      return "Сервер зараз перевантажений. Спробуйте ще раз за хвилину.";
+    default:
+      return `Не вдалося отримати відповідь (код: ${e.message}).`;
+  }
+}
+
 const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 // Шлях від кореня сайту, щоб збігався з функцією на сервері.
@@ -60,7 +78,10 @@ export async function liveReply(id: ModuleId, history: ChatMessage[], input: { t
   else form.set("audio", input.audio, "voice");
 
   const r = await fetch(ENDPOINT, { method: "POST", body: form, signal: AbortSignal.timeout(45_000) });
-  if (!r.ok) throw new Error(`chat ${r.status}`);
+  if (!r.ok) {
+    const reason = await r.json().then((d) => d?.error, () => undefined);
+    throw new ChatError(typeof reason === "string" ? reason : `HTTP_${r.status}`);
+  }
   const d = await r.json();
   if (typeof d?.es !== "string" || !d.es) throw new Error("chat: bad reply");
   return {
