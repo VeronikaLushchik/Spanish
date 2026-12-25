@@ -1,16 +1,17 @@
 import { useMemo, useState } from "react";
 import { Icon, Page, Say, VoiceNotice } from "../components/ui.tsx";
 import { EMERGENCY, MODULES } from "../data/index.ts";
-import type { Word } from "../data/types.ts";
+import { PHRASES } from "../data/phrases.ts";
+import type { Phrase as PhraseData } from "../data/types.ts";
 import { fold } from "../lib/text.ts";
 
-const GROUPS = [{ title: "Терміново", icon: "🆘", words: EMERGENCY }, ...MODULES.map(({ title, icon, words }) => ({ title, icon, words }))];
+const GROUPS = [{ title: "Терміново", icon: "🆘", words: EMERGENCY }, ...MODULES.map(({ id, title, icon }) => ({ title, icon, words: PHRASES[id] }))];
 
 export function Phrases() {
   const [query, setQuery] = useState("");
   const q = fold(query);
 
-  // Без пошуку показуємо найкорисніші фрази, пошук іде по всіх словах курсу.
+  // Без пошуку показуємо найкорисніші фрази, пошук іде по всіх фразах.
   const groups = useMemo(
     () =>
       GROUPS.map((g) => ({
@@ -69,7 +70,7 @@ export function Phrases() {
   );
 }
 
-function Phrase({ w }: { w: Word }) {
+function Phrase({ w }: { w: PhraseData }) {
   return (
     <li className="flex items-center gap-4 py-4">
       <div className="min-w-0 flex-1 leading-snug">

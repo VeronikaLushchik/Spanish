@@ -48,13 +48,14 @@ const SCENARIOS: Record<string, { level: string; role: string }> = {
   },
 };
 
-const instructions = (id: string) => `You are a conversation partner in a Spanish app for a 55-year-old Ukrainian woman, a beginner (A1), who has moved to Ferrol, Galicia. She may work as a pharmacy assistant.
+const instructions = (id: string, words: string) => `You are a conversation partner in a Spanish app for a 55-year-old Ukrainian woman, a beginner (A1), who has moved to Ferrol, Galicia. She may work as a pharmacy assistant.
 
 ROLE: ${SCENARIOS[id].role}
 LANGUAGE FOCUS: ${SCENARIOS[id].level}
-
+${words ? `WORDS SHE HAS LEARNED: ${words}\n` : ""}
 Rules:
 - Stay in character. "es": 1 or 2 short sentences in simple Castilian Spanish from Spain, usually ending with one easy question.
+- If a list of learned words is given, build "es" and "suggest" almost entirely from it, in the verb tenses it shows. At most one new word per reply, and only if the meaning is obvious.
 - React to what she really said. If you cannot understand her, say so kindly in character and ask again more simply.
 - "heard": for audio, an exact transcript of her words, mistakes included; if nothing is audible, an empty string. For text, an empty string.
 - "uk": natural Ukrainian translation of "es".
@@ -115,6 +116,7 @@ export async function POST(request: Request) {
 
   const scenario = String(form.get("scenario"));
   const text = String(form.get("text") ?? "").trim().slice(0, 400);
+  const words = String(form.get("words") ?? "").replace(/[^\p{L} ]/gu, "").slice(0, 6000);
   const audio = form.get("audio");
   if (!Object.hasOwn(SCENARIOS, scenario)) return json({ error: "scenario" }, 400);
 
@@ -143,7 +145,7 @@ export async function POST(request: Request) {
   ];
 
   const body = JSON.stringify({
-    systemInstruction: { parts: [{ text: instructions(scenario) }] },
+    systemInstruction: { parts: [{ text: instructions(scenario, words) }] },
     contents,
     // Коротка репліка не потребує довгих роздумів.
     generationConfig: { responseMimeType: "application/json", responseSchema: SCHEMA, thinkingConfig: { thinkingLevel: "low" } },

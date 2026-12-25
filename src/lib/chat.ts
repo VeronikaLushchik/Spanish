@@ -1,4 +1,5 @@
 import { getModule } from "../data/index.ts";
+import { knownWords } from "../data/lexicon.ts";
 import type { ModuleId } from "../data/types.ts";
 import type { ChatMessage } from "./store.ts";
 
@@ -73,6 +74,7 @@ export async function demoReply(id: ModuleId, turn: number): Promise<ChatReply> 
 export async function liveReply(id: ModuleId, history: ChatMessage[], input: { text: string } | { audio: Blob }): Promise<ChatReply> {
   const form = new FormData();
   form.set("scenario", id);
+  form.set("words", knownWords(id).join(" "));
   form.set("history", JSON.stringify(history.map(({ from, es }) => ({ from, es }))));
   if ("text" in input) form.set("text", input.text);
   else form.set("audio", input.audio, "voice");

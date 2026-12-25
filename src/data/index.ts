@@ -4,24 +4,34 @@ import { m3 } from "./m3.ts";
 import { m4 } from "./m4.ts";
 import { m5 } from "./m5.ts";
 import { m6 } from "./m6.ts";
-import type { Module, ModuleId, StepId, Word } from "./types.ts";
+import type { FinalId, Lesson, Module, ModuleId, PartId, Phrase, Word } from "./types.ts";
 
 export const MODULES: Module[] = [m1, m2, m3, m4, m5, m6];
 
-export const STEPS: { id: StepId; title: string; about: string }[] = [
-  { id: "words", title: "Слова", about: "Картки і вправи" },
-  { id: "rule", title: "Правило", about: "Коротка граматика" },
-  { id: "builder", title: "Конструктор", about: "Складіть речення" },
-  { id: "reading", title: "Читання і слух", about: "Історія і запитання" },
+/** Частини кожного уроку: спершу слова, потім правило, і лише тоді речення. */
+export const PARTS: { id: PartId; title: string }[] = [
+  { id: "words", title: "Слова" },
+  { id: "rule", title: "Правило" },
+  { id: "builder", title: "Речення" },
+];
+
+/** Чим завершується модуль. */
+export const FINALS: { id: FinalId; title: string; about: string }[] = [
+  { id: "reading", title: "Читання і слух", about: "Історія зі знайомих слів" },
   { id: "talk", title: "Жива розмова", about: "Діалог за роллю" },
 ];
 
 export const getModule = (id: ModuleId): Module => MODULES.find((m) => m.id === id)!;
 
-export const ALL_WORDS: Word[] = MODULES.flatMap((m) => m.words);
+/** Усі уроки курсу по порядку. */
+export const LESSONS: { m: Module; lesson: Lesson }[] = MODULES.flatMap((m) => m.lessons.map((lesson) => ({ m, lesson })));
+
+export const lessonIndex = (id: string) => LESSONS.findIndex((x) => x.lesson.id === id);
+
+export const ALL_WORDS: Word[] = LESSONS.flatMap((x) => x.lesson.words);
 
 /** Найперше, що може знадобитися в скруті. Показується вгорі «Шпаргалки». */
-export const EMERGENCY: Word[] = (
+export const EMERGENCY: Phrase[] = (
   [
     ["¡Ayuda!", "аю́да", "Допоможіть!", "🆘"],
     ["Llame al 112, por favor", "я́ме аль сіе́нто до́се, пор фабо́р", "Подзвоніть 112, будь ласка", "📞"],

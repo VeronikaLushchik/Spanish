@@ -1,16 +1,14 @@
 import { useEffect } from "react";
 import { Icon, Page, TopBar } from "./components/ui.tsx";
-import { getModule, STEPS } from "./data/index.ts";
+import { FINALS, getModule } from "./data/index.ts";
 import { go, type Route, type Tab, useRoute } from "./lib/router.ts";
 import { stopSpeaking } from "./lib/speech.ts";
-import { BuilderStep } from "./screens/BuilderStep.tsx";
 import { Learn, ModuleScreen } from "./screens/Learn.tsx";
+import { LessonScreen } from "./screens/LessonScreen.tsx";
 import { Phrases } from "./screens/Phrases.tsx";
 import { ReadingStep } from "./screens/ReadingStep.tsx";
-import { RuleStep } from "./screens/RuleStep.tsx";
 import { Talk } from "./screens/Talk.tsx";
 import { Review, Train } from "./screens/Train.tsx";
-import { WordsStep } from "./screens/WordsStep.tsx";
 
 const TABS: { id: Tab; title: string; icon: "book" | "chat" | "search" }[] = [
   { id: "learn", title: "Навчання", icon: "book" },
@@ -28,12 +26,15 @@ export function App() {
   }, [key]);
 
   // У розмові внизу мікрофон і клавіатура, тому вкладки ховаємо.
-  if (route.name === "step" && route.step === "talk") return <Talk key={key} m={getModule(route.id)} from={route.from} />;
+  if (route.name === "final" && route.step === "talk") return <Talk key={key} m={getModule(route.id)} from={route.from} />;
+
+  // Під час уроку місце внизу потрібне для кнопок відповіді. Вийти можна стрілкою вгорі.
+  const inside = route.name === "lesson" && route.part;
 
   return (
     <>
       <Screen key={key} route={route} />
-      <nav aria-label="Головне меню" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]">
+      {inside ? null : <nav aria-label="Головне меню" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto grid max-w-xl grid-cols-3">
           {TABS.map((t) => {
             const on = t.id === tabOf(route);
@@ -47,7 +48,7 @@ export function App() {
             );
           })}
         </div>
-      </nav>
+      </nav>}
     </>
   );
 }
@@ -69,15 +70,15 @@ function Screen({ route }: { route: Route }) {
       return <Review />;
     case "module":
       return <ModuleScreen id={route.id} />;
-    case "step": {
+    case "lesson":
+      return <LessonScreen id={route.id} part={route.part} />;
+    case "final": {
       const m = getModule(route.id);
-      const n = STEPS.findIndex((s) => s.id === route.step);
-      const Step = { words: WordsStep, rule: RuleStep, builder: BuilderStep, reading: ReadingStep, talk: () => null }[route.step];
       return (
         <>
-          <TopBar title={STEPS[n].title} sub={`Модуль ${m.n} · крок ${n + 1} з 5`} onBack={() => go(m.id)} />
+          <TopBar title={FINALS[0].title} sub={`Модуль ${m.n}. ${m.title}`} onBack={() => go(m.id)} />
           <Page>
-            <Step m={m} />
+            <ReadingStep m={m} />
           </Page>
         </>
       );

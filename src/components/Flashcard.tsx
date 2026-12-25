@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Word } from "../data/types.ts";
 import { type Mark, setMark } from "../lib/store.ts";
+import { tokens } from "../lib/text.ts";
 import { Button, Icon, Listen } from "./ui.tsx";
 
 /** hidden: спершу згадати самій, потім відкрити переклад (для повторення). */
@@ -10,6 +11,8 @@ export function Flashcard({ word, mark, hidden, onMarked }: { word: Word; mark?:
     setMark(word.id, m);
     onMarked(m);
   };
+  const parts = tokens(word.es);
+  const literal = parts.length > 1 ? word.gloss?.split("|") : undefined;
   return (
     <div>
       <div className="rounded-3xl border-2 border-line bg-white px-5 py-4 text-center">
@@ -21,7 +24,21 @@ export function Flashcard({ word, mark, hidden, onMarked }: { word: Word; mark?:
         </p>
         <p className="say mt-1 text-lg text-soft">[{word.say}]</p>
         {open ? (
-          <p className="mt-3 border-t border-line pt-3 text-2xl leading-snug font-semibold">{word.uk}</p>
+          <div className="mt-3 border-t border-line pt-3">
+            <p className="text-2xl leading-snug font-semibold">{word.uk}</p>
+            {literal && (
+              <p className="mt-2 text-base leading-snug text-soft">
+                Дослівно:{" "}
+                {parts.map((p, i) => (
+                  <span key={i}>
+                    {i > 0 && " + "}
+                    <b lang="es">{p}</b> {literal[i]}
+                  </span>
+                ))}
+              </p>
+            )}
+            {word.note && <p className="mt-2 rounded-xl bg-sun-pale px-3 py-2 text-base leading-snug">{word.note}</p>}
+          </div>
         ) : (
           <Button look="plain" className="mt-4 w-full" onClick={() => setOpen(true)}>
             Показати переклад

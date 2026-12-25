@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Es } from "../components/Es.tsx";
 import { Button, Icon, Listen, TopBar, VoiceNotice } from "../components/ui.tsx";
 import type { Module } from "../data/types.ts";
 import { demoReply, detectMode, explainError, liveReply, type Mode, myMessage, opening } from "../lib/chat.ts";
@@ -279,9 +280,7 @@ function Partner({ msg, icon, fresh, onPick }: { msg: ChatMessage; icon: string;
       </span>
       <div className="min-w-0 flex-1">
         <div className="rounded-3xl rounded-tl-md border-2 border-line bg-white p-4">
-          <p lang="es" className="text-xl leading-snug font-medium">
-            {msg.es}
-          </p>
+          <Es text={msg.es} className="text-xl leading-snug font-medium" />
           {translated && <p className="mt-2 border-t border-line pt-2 leading-snug text-soft">{msg.uk}</p>}
           {msg.uk && (
             <button type="button" aria-expanded={translated} onClick={() => setTranslated(!translated)} className="min-h-12 font-semibold text-cobalt underline underline-offset-4">

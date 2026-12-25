@@ -1,16 +1,10 @@
 import { useState } from "react";
 import { Button, Icon, Page, Progress, TopBar } from "../components/ui.tsx";
-import { getModule, MODULES, STEPS } from "../data/index.ts";
+import { getModule, MODULES } from "../data/index.ts";
 import type { ModuleId } from "../data/types.ts";
+import { useCourse } from "../lib/progress.ts";
 import { go } from "../lib/router.ts";
 import { hideTip, useStore } from "../lib/store.ts";
-
-function useProgress() {
-  const { steps } = useStore();
-  const done = (id: ModuleId) => STEPS.filter((s) => steps[`${id}:${s.id}`]).length;
-  const nextStep = (id: ModuleId) => STEPS.find((s) => !steps[`${id}:${s.id}`]);
-  return { steps, done, nextStep };
-}
 
 const installed = () =>
   window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
@@ -30,10 +24,7 @@ function InstallTip() {
 }
 
 export function Learn() {
-  const { done, nextStep } = useProgress();
-  const current = MODULES.find((m) => nextStep(m.id));
-  const step = current && nextStep(current.id);
-  const started = MODULES.some((m) => done(m.id) > 0);
+  const { next, started, stops } = useCourse();
 
   return (
     <>
@@ -45,14 +36,14 @@ export function Learn() {
       </header>
       <Page className="-mt-14 !pt-0">
         <section className="mb-5 rounded-3xl border-2 border-line bg-white p-5">
-          {current && step ? (
+          {next ? (
             <>
               <p className="text-base text-soft">{started ? "Продовжуємо" : "Почнімо"}</p>
-              <h2 className="mt-1 text-2xl leading-tight font-bold">{step.title}</h2>
+              <h2 className="mt-1 text-2xl leading-tight font-bold">{next.title}</h2>
               <p className="mt-1 leading-snug text-soft">
-                Модуль {current.n}. {current.title}
+                Модуль {next.m.n}. {next.m.title}
               </p>
-              <Button className="mt-4 w-full text-lg" onClick={() => go(`${current.id}-${step.id}`)}>
+              <Button className="mt-4 w-full text-lg" onClick={() => go(next.to)}>
                 {started ? "Продовжити" : "Почати"}
                 <Icon name="next" />
               </Button>
@@ -70,11 +61,12 @@ export function Learn() {
         <InstallTip />
         <ol className="divide-y divide-line">
           {MODULES.map((m) => {
-            const n = done(m.id);
+            const all = stops(m);
+            const n = all.filter((x) => x.done).length;
             return (
               <li key={m.id}>
                 <button type="button" onClick={() => go(m.id)} className="flex w-full items-center gap-4 py-4 text-left active:bg-cobalt-pale">
-                  <span aria-hidden="true" className={`grid size-16 shrink-0 place-items-center rounded-2xl text-3xl ${m === current ? "bg-sun" : "bg-cobalt-pale"}`}>
+                  <span aria-hidden="true" className={`grid size-16 shrink-0 place-items-center rounded-2xl text-3xl ${m === next?.m ? "bg-sun" : "bg-cobalt-pale"}`}>
                     {m.icon}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -83,8 +75,8 @@ export function Learn() {
                     </span>
                     <span className="mt-1 block text-base leading-snug text-soft">{m.about}</span>
                     <span className="mt-2 flex items-center gap-3">
-                      <Progress value={n} max={5} label={`Модуль ${m.n}`} className="flex-1" />
-                      <span className="text-base font-semibold text-soft">{n} з 5</span>
+                      <Progress value={n} max={all.length} label={`Модуль ${m.n}`} className="flex-1" />
+                      <span className="text-base font-semibold text-soft">{n} з {all.length}</span>
                     </span>
                   </span>
                 </button>
@@ -99,32 +91,34 @@ export function Learn() {
 
 export function ModuleScreen({ id }: { id: ModuleId }) {
   const m = getModule(id);
-  const { steps, done, nextStep } = useProgress();
-  const next = nextStep(id);
+  const { stops, lessonsDone } = useCourse();
+  const all = stops(m);
+  const next = all.find((s) => !s.done);
   const following = MODULES[m.n];
   return (
     <>
       <TopBar title={m.title} sub={`Модуль ${m.n} з 6`} onBack={() => go("learn")} />
       <Page>
-        <Progress value={done(id)} max={5} label="Прогрес модуля" />
-        <ol className="mt-5 grid gap-3">
-          {STEPS.map((s, i) => {
-            const ok = steps[`${id}:${s.id}`];
-            const isNext = next?.id === s.id;
+        <Progress value={all.filter((s) => s.done).length} max={all.length} label="Прогрес модуля" />
+        <p className="mt-4 leading-snug text-soft">Проходьте уроки по порядку: кожен спирається на слова з попередніх.</p>
+        <ol className="mt-4 grid gap-3">
+          {all.map((s, i) => {
+            const isNext = s === next;
+            const early = !s.lesson && !lessonsDone(m);
             return (
-              <li key={s.id}>
+              <li key={s.to}>
                 <button
                   type="button"
-                  onClick={() => go(`${id}-${s.id}`)}
+                  onClick={() => go(s.to)}
                   className={`flex min-h-20 w-full items-center gap-4 rounded-2xl border-2 px-4 py-3 text-left ${isNext ? "border-cobalt bg-cobalt text-white" : "border-line bg-white active:bg-cobalt-pale"}`}
                 >
-                  <span className={`grid size-12 shrink-0 place-items-center rounded-full text-xl font-bold ${ok ? "bg-leaf text-white" : isNext ? "bg-white text-cobalt" : "bg-cobalt-pale text-cobalt"}`}>
-                    {ok ? <Icon name="check" className="size-7" /> : i + 1}
+                  <span className={`grid size-12 shrink-0 place-items-center rounded-full text-xl font-bold ${s.done ? "bg-leaf text-white" : isNext ? "bg-white text-cobalt" : "bg-cobalt-pale text-cobalt"}`}>
+                    {s.done ? <Icon name="check" className="size-7" /> : s.lesson ? i + 1 : <Icon name={s.to.endsWith("talk") ? "chat" : "book"} />}
                   </span>
                   <span className="flex-1">
                     <span className="block text-xl leading-tight font-bold">{s.title}</span>
-                    <span className={`block text-base ${isNext ? "text-white" : "text-soft"}`}>{s.about}</span>
-                    {ok && <span className="sr-only">Пройдено</span>}
+                    <span className={`mt-0.5 block text-base leading-snug ${isNext ? "text-white" : "text-soft"}`}>{early ? "Найкраще після всіх уроків модуля" : s.about}</span>
+                    {s.done && <span className="sr-only">Пройдено</span>}
                   </span>
                   <Icon name="next" />
                 </button>

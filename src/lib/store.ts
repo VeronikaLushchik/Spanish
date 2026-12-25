@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
-import type { ModuleId, StepId } from "../data/types.ts";
+import type { FinalId, ModuleId, PartId } from "../data/types.ts";
 
-/** Уся пам’ять застосунку живе тут, в одному записі localStorage. */
-const KEY = "espanol-ferrol:v1";
+/** Уся пам’ять застосунку живе тут, в одному записі localStorage. v2: курс поділено на короткі уроки. */
+const KEY = "espanol-ferrol:v2";
 
 export type Mark = "know" | "learning";
 
@@ -24,7 +24,8 @@ export interface ChatState {
 }
 
 interface State {
-  steps: Partial<Record<`${ModuleId}:${StepId}`, true>>;
+  /** Пройдене: «m1l2:words» для частини уроку, «m1:reading» для завершення модуля. */
+  steps: Record<string, true>;
   marks: Record<string, Mark>;
   chats: Partial<Record<ModuleId, ChatState>>;
   tipHidden: boolean;
@@ -73,8 +74,8 @@ export function useStore(): State {
 
 export const getState = () => state;
 
-export const completeStep = (m: ModuleId, s: StepId) => {
-  if (!state.steps[`${m}:${s}`]) set({ steps: { ...state.steps, [`${m}:${s}`]: true } });
+export const completeStep = (id: string, s: PartId | FinalId) => {
+  if (!state.steps[`${id}:${s}`]) set({ steps: { ...state.steps, [`${id}:${s}`]: true } });
 };
 
 export const setMark = (wordId: string, mark: Mark) => set({ marks: { ...state.marks, [wordId]: mark } });

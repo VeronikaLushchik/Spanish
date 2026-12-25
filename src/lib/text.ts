@@ -1,12 +1,13 @@
-const PROPER = new Set(["Ferrol", "Ucrania", "Galicia", "Olena", "España"]);
+const PROPER = new Set(["Ferrol", "Ucrania", "Galicia", "Olena", "España", "Carmen", "B"]);
 
-/** Речення для «Конструктора» розбиваємо на плитки без розділових знаків і великих літер. */
-export const tiles = (sentence: string): string[] =>
-  sentence
-    .replace(/[¿?¡!.,;:…]/g, "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((w) => (PROPER.has(w) ? w : w.toLowerCase()));
+/** Речення без розділових знаків, розбите на слова. */
+const split = (sentence: string) => sentence.replace(/[¿?¡!.,;:…]/g, " ").split(/\s+/).filter(Boolean);
+
+/** Слова речення для словника і перевірки: усе малими літерами. */
+export const tokens = (sentence: string): string[] => split(sentence).map((w) => w.toLowerCase());
+
+/** Плитки для складання речення: власні імена лишаються з великої літери. */
+export const tiles = (sentence: string): string[] => split(sentence).map((w) => (PROPER.has(w) ? w : w.toLowerCase()));
 
 export function shuffle<T>(items: readonly T[]): T[] {
   const a = [...items];

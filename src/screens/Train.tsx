@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Flashcard } from "../components/Flashcard.tsx";
 import { Button, Icon, Page, Progress, TopBar } from "../components/ui.tsx";
 import { ALL_WORDS, MODULES } from "../data/index.ts";
+import { useCourse } from "../lib/progress.ts";
 import { go } from "../lib/router.ts";
 import { getState, useStore } from "../lib/store.ts";
 import { plural, shuffle } from "../lib/text.ts";
 
 export function Train() {
   const { marks, steps } = useStore();
+  const { lessonsDone } = useCourse();
   const hard = ALL_WORDS.filter((w) => marks[w.id] === "learning").length;
   return (
     <Page className="!pt-[calc(env(safe-area-inset-top)+1.5rem)]">
@@ -16,7 +18,7 @@ export function Train() {
       <section className="mt-5 rounded-3xl bg-camellia-pale p-5">
         <h2 className="text-xl font-bold">Повторити складні слова</h2>
         <p className="mt-1 leading-snug">
-          {hard ? `Чекають на повторення: ${plural(hard, "слово", "слова", "слів")}.` : "Поки порожньо. Позначайте картки «Ще вчу», і вони з’являться тут."}
+          {hard ? `Чекають на повторення: ${plural(hard, "слово", "слова", "слів")}.` : "Поки порожньо. Тут з’являться слова, які ви позначите «Ще вчу» або в яких помилитеся."}
         </p>
         {hard > 0 && (
           <Button className="mt-4 w-full !bg-camellia" onClick={() => go("review")}>
@@ -36,7 +38,7 @@ export function Train() {
               </span>
               <span className="flex-1 leading-snug">
                 <span className="block text-lg font-bold">{m.scenario.title}</span>
-                <span className="block text-base text-soft">{m.scenario.partner}</span>
+                <span className="block text-base text-soft">{lessonsDone(m) ? m.scenario.partner : `Найкраще після уроків модуля ${m.n}`}</span>
               </span>
               {steps[`${m.id}:talk`] ? (
                 <span className="text-leaf">
