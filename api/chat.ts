@@ -15,8 +15,9 @@ const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 // Якщо основна модель зайнята або мовчить, по черзі пробуємо ці.
 const FALLBACK_MODELS = ["gemini-3.6-flash", "gemini-3.8-flash"];
 const ATTEMPT_MS = 12_000;
+const FALLBACK_MS = 6_000;
 // У години пік Google відповідає 503. Повторюємо коло моделей, доки застосунок ще чекає.
-const PAUSES_MS = [800, 2000, 4000, 6000];
+const PAUSES_MS = [800, 1500, 2500, 4000, 5000, 6000];
 const TOTAL_MS = 38_000;
 const MAX_AUDIO = 4_000_000;
 
@@ -148,7 +149,8 @@ export async function POST(request: Request) {
     generationConfig: { responseMimeType: "application/json", responseSchema: SCHEMA, thinkingConfig: { thinkingLevel: "low" } },
   });
 
-  let models = [...new Set([process.env.GEMINI_MODEL || DEFAULT_MODEL, ...FALLBACK_MODELS])];
+  const main = process.env.GEMINI_MODEL || DEFAULT_MODEL;
+  let models = [...new Set([main, ...FALLBACK_MODELS])];
   const deadline = Date.now() + TOTAL_MS;
   const tried: string[] = [];
   let reason = "UNKNOWN";
@@ -163,7 +165,7 @@ export async function POST(request: Request) {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
           method: "POST",
           headers: { "content-type": "application/json", "x-goog-api-key": key },
-          signal: AbortSignal.timeout(Math.min(ATTEMPT_MS, left)),
+          signal: AbortSignal.timeout(Math.min(model === main ? ATTEMPT_MS : FALLBACK_MS, left)),
           body,
         });
         if (r.ok) {
@@ -183,6 +185,8 @@ export async function POST(request: Request) {
         console.error("Gemini", model, e);
         reason = e instanceof DOMException && e.name === "TimeoutError" ? "TIMEOUT" : "BAD_REPLY";
         note(reason);
+        // Запасна модель, що мовчить, лише забирає час в основної.
+        if (reason === "TIMEOUT" && model !== main) models = models.filter((m) => m !== model);
       }
     }
     if (round >= PAUSES_MS.length) break;
