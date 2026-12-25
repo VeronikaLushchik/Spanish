@@ -10,9 +10,10 @@
  */
 
 // Псевдонімів «latest» уникаємо, щоб поведінка не змінилася сама собою.
-const DEFAULT_MODEL = "gemini-3.8-flash";
+// Легка модель відповідає за 1-5 секунд, а більші в години пік мовчать по 12 секунд або дають 503.
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 // Якщо основна модель зайнята або мовчить, по черзі пробуємо ці.
-const FALLBACK_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"];
+const FALLBACK_MODELS = ["gemini-3.6-flash", "gemini-3.8-flash"];
 const ATTEMPT_MS = 12_000;
 // У години пік Google відповідає 503. Повторюємо коло моделей, доки застосунок ще чекає.
 const PAUSES_MS = [800, 2000, 4000, 6000];
