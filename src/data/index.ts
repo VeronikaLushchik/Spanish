@@ -1,0 +1,34 @@
+import { m1 } from "./m1.ts";
+import { m2 } from "./m2.ts";
+import { m3 } from "./m3.ts";
+import { m4 } from "./m4.ts";
+import { m5 } from "./m5.ts";
+import { m6 } from "./m6.ts";
+import type { Module, ModuleId, StepId, Word } from "./types.ts";
+
+export const MODULES: Module[] = [m1, m2, m3, m4, m5, m6];
+
+export const STEPS: { id: StepId; title: string; about: string }[] = [
+  { id: "words", title: "Слова", about: "Картки і вправи" },
+  { id: "rule", title: "Правило", about: "Коротка граматика" },
+  { id: "builder", title: "Конструктор", about: "Складіть речення" },
+  { id: "reading", title: "Читання і слух", about: "Історія і запитання" },
+  { id: "talk", title: "Жива розмова", about: "Діалог за роллю" },
+];
+
+export const getModule = (id: ModuleId): Module => MODULES.find((m) => m.id === id)!;
+
+export const ALL_WORDS: Word[] = MODULES.flatMap((m) => m.words);
+
+/** Найперше, що може знадобитися в скруті. Показується вгорі «Шпаргалки». */
+export const EMERGENCY: Word[] = (
+  [
+    ["¡Ayuda!", "аю́да", "Допоможіть!", "🆘"],
+    ["Llame al 112, por favor", "я́ме аль сіе́нто до́се, пор фабо́р", "Подзвоніть 112, будь ласка", "📞"],
+    ["Necesito un médico", "несесі́то ун ме́діко", "Мені потрібен лікар", "🩺"],
+    ["Me encuentro mal", "ме енкуе́нтро маль", "Мені погано", "🤢"],
+    ["Me duele aquí", "ме дуе́ле акі́", "Мені болить тут", "👇"],
+    ["Me he perdido", "ме е перді́до", "Я заблукала", "🗺️"],
+    ["¿Habla ucraniano o inglés?", "а́бла украніа́но о інґле́с", "Ви говорите українською чи англійською?", "🌍"],
+  ] as const
+).map(([es, say, uk, icon]) => ({ id: `sos:${es}`, es, say, uk, icon, key: true }));
